@@ -265,20 +265,7 @@ $('body')
           copyTextHotkey: +$target.val()
         });
       } else if ($target.is("#OcrLmStudio")) {
-            $('.second-engine-text').remove();
-            $('.input-language').removeClass('disabled-background');
-            var lmStudioLanguages = [{ lang: 'auto', name: 'Auto-Detect', short: 'Auto' }].concat(appConfig.ocr_languages);
-            var htmlStrArr = $(lmStudioLanguages).map(function (i, val) {
-              return '<option value="' + val.lang + '">' + val.name + '</option>';
-            });
-            $('#input-lang').prop('disabled', false).html(htmlStrArr.toArray().join(' '));
-            browser.storage.sync.get([ 'visualCopyOCRLang' ], function ({ visualCopyOCRLang }) {
-              $('#input-lang').val(visualCopyOCRLang || 'auto');
-              setChromeSyncStorage({
-                ocrEngine: 'OcrLmStudio',
-                visualCopyOCRLang: $('#input-lang').val() || 'auto'
-              });
-            });
+        setChromeSyncStorage({ ocrEngine: 'OcrLmStudio' });
       }
         })
         /*.on('click', '.btn-save', function() {
@@ -363,6 +350,7 @@ $('body')
 
       } else if (request.message === 'showXmoduleOption') {
         let $target = $('#xmodule-item');
+        if (!$target.length) return;
         $('html, body').stop().animate({
           'scrollTop': $target.offset().top - $(window).height() / 3
         }, 500, 'swing', function () {
