@@ -20,7 +20,7 @@ OCR.Space, XModule command-line OCR, their server-selection/language-discovery c
 7. Select **English**, **Chinese Simplified**, or **Auto-Detect**. The optional API token is stored in `chrome.storage.local`, not synchronized.
 8. Adjust the OCR prompt and maximum output tokens only if needed. Changes are saved when each field loses focus.
 
-The extension sends `POST /v1/chat/completions` with a Base64 `image_url`. No OCR.Space API key is used.
+The extension sends `POST /v1/chat/completions` with a Base64 `image_url`. No OCR.Space API key is used. The default prompt requests GitHub-flavored Markdown, and the response adapter removes an optional enclosing Markdown code fence. The raw Markdown remains editable in the OCR textarea; the **Markdown** tab renders supported paragraphs, bold, italic, and GFM pipe tables.
 
 ## Manual test checklist
 

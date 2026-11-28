@@ -11,7 +11,7 @@
 	var DEFAULTS = {
 		baseUrl: 'http://127.0.0.1:1234/v1',
 		model: '',
-		prompt: 'Perform OCR on the attached image. Transcribe all visible text exactly, preserving reading order, line breaks, punctuation, and the original languages. Expected OCR language: {language}. If the expected language is Auto-Detect, identify English or Simplified Chinese automatically. Return only the transcription without commentary or Markdown fences. Do not invent text. If no text is visible, return an empty response.',
+		prompt: 'Perform OCR on the attached image. Transcribe all visible text exactly, preserving reading order, line breaks, punctuation, and the original languages. Expected OCR language: {language}. If the expected language is Auto-Detect, identify English or Simplified Chinese automatically. Return only the transcription as clean GitHub-flavored Markdown, without commentary or enclosing code fences. Use paragraphs, bold, italic, and GFM pipe tables when they match the image structure. Do not invent text. If no text is visible, return an empty response.',
 		apiKey: '',
 		maxTokens: 4096,
 		timeout: 300000
@@ -101,7 +101,9 @@
 		if (typeof content !== 'string') {
 			throw new Error('LM Studio returned no text. Make sure the selected model supports image input and OCR prompting.');
 		}
-		return content.trim();
+		var text = content.trim();
+		var fenced = text.match(/^```(?:markdown|md|text)?\s*\r?\n([\s\S]*?)\r?\n```$/i);
+		return (fenced ? fenced[1] : text).trim();
 	}
 
 	async function requestJson(url, options, timeout, fetchImpl) {

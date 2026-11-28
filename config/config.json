@@ -17,7 +17,7 @@
         "useDefaultDesktopOcr": false,
         "lmStudioBaseUrl": "http://127.0.0.1:1234/v1",
         "lmStudioModel": "",
-        "lmStudioPrompt": "Perform OCR on the attached image. Transcribe all visible text exactly, preserving reading order, line breaks, punctuation, and the original languages. Expected OCR language: {language}. If the expected language is Auto-Detect, identify English or Simplified Chinese automatically. Return only the transcription without commentary or Markdown fences. Do not invent text. If no text is visible, return an empty response.",
+        "lmStudioPrompt": "Perform OCR on the attached image. Transcribe all visible text exactly, preserving reading order, line breaks, punctuation, and the original languages. Expected OCR language: {language}. If the expected language is Auto-Detect, identify English or Simplified Chinese automatically. Return only the transcription as clean GitHub-flavored Markdown, without commentary or enclosing code fences. Use paragraphs, bold, italic, and GFM pipe tables when they match the image structure. Do not invent text. If no text is visible, return an empty response.",
         "lmStudioMaxTokens": 4096
     },
     "ocr_languages": [
