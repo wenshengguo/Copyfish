@@ -786,18 +786,6 @@ fetch(url)
 		 appConfigSettings = appConfig;
 		 browser.contextMenus.create({
 		 	contexts: [ 'action' ],
-		 	title: 'Desktop Text Capture (Instant)',
-		 	id: 'capture-desktop'
-		 }, () => chrome.runtime.lastError);
-
-		 browser.contextMenus.create({
-		 	contexts: [ 'action' ],
-		 	title: 'Desktop Text Capture (3s delay)',
-		 	id: 'capture-desktop-delay'
-		 }, () => chrome.runtime.lastError);
-
-		 browser.contextMenus.create({
-		 	contexts: [ 'action' ],
 		 	title: 'Get image from clipboard',
 		 	id: 'clipboard_image'
 		 }, () => chrome.runtime.lastError);
@@ -809,32 +797,6 @@ fetch(url)
 		 	}
 		 	if (info.menuItemId === "get-txt-from-img") {
 		 		activate(tab, (tabId) => getTextFromImage(info.srcUrl, tabId))
-		 	}
-		 	if (info.menuItemId === "capture-desktop") {
-		 		captureScreen(() => {
-		 			setBadge('Desk', tab.id);
-		 		}, () => {
-		 			setBadge('', tab.id);
-		 		}, tab.id || '')
-		 	}
-		 	if (info.menuItemId === "capture-desktop-delay") {
-		 		let interval = 0;
-		 		let intr;
-		 		intr = setInterval(function () {
-		 			interval++;
-		 			setBadge(interval.toString(), tab.id);
-		 			if (interval >= 4) {
-						// cancel interval
-						setBadge('', tab.id);
-						clearInterval(intr);
-						captureScreen(() => {
-							setBadge('Desk', tab.id);
-						}, () => {
-							setBadge('', tab.id);
-						}, tab.id || '');
-					}
-				}, 1000);
-
 		 	}
 		 })
 
