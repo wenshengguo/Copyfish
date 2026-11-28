@@ -10,30 +10,7 @@ $(function () {
   let $readyMsgDialog = _bootStrapMessageDialog()
   $.ajaxSetup({ cache: false });
   'use strict';
-  let engine, OPTIONS,ocrnameArrayForLOcal;
-
-  function getOS() {
-    var userAgent = window.navigator.userAgent,
-    platform = window.navigator.platform,
-    macosPlatforms = ['Macintosh', 'MacIntel', 'MacPPC', 'Mac68K'],
-    windowsPlatforms = ['Win32', 'Win64', 'Windows', 'WinCE'],
-    iosPlatforms = ['iPhone', 'iPad', 'iPod'],
-    os = null;
-
-    if (macosPlatforms.indexOf(platform) !== -1) {
-      os = 'Mac OS';
-    } else if (iosPlatforms.indexOf(platform) !== -1) {
-      os = 'iOS';
-    } else if (windowsPlatforms.indexOf(platform) !== -1) {
-      os = 'Windows';
-    } else if (/Android/.test(userAgent)) {
-      os = 'Android';
-    } else if (!os && /Linux/.test(platform)) {
-      os = 'Linux';
-    }
-
-    return os;
-  }
+  let OPTIONS;
   function getScreenshotVersion() {
     createNMPromise("getVersion").
     then(result => {
@@ -94,12 +71,9 @@ $(function () {
     .done(function (appConfig) {
       var suppressSaves;
       var defaults = appConfig.defaults;
-      var ocrnameArray = appConfig.ocr_languages;
-      ocrnameArrayForLOcal=ocrnameArray;
       var statusTimeout;
       var checkBoxes = {
         visualCopySupportDicts: [ '.popup-dicts', defaults.visualCopySupportDicts ],
-        useTableOcr: [ '.table-ocr', defaults.useTableOcr ],
         useDefaultDesktopOcr: [ '.usedesktop-ocr', defaults.useDefaultDesktopOcr ],
         copyAfterProcess: [ '.copy-auto', defaults.copyAfterProcess ],
         visualCopyTextOverlay: [ '.text-overlay', defaults.visualCopyTextOverlay ]
@@ -121,28 +95,11 @@ $(function () {
           }, 5000);
         });
       };
-      // // render the Input Language select box
-      // var htmlStrArr = $(ocrnameArray).map(function (i, val) {
-      // 	return '<option value="' + val.lang + '">' + val.name + '</option>';
-      // });
-      //
-      //
-      //
-      // $('#input-lang').html(htmlStrArr.toArray().join(' '));
-      // htmlStrArr.splice(0, htmlStrArr.length);
-      //
-      // // render the quick select checkboxes
-      // htmlStrArr = $(ocrnameArray).map(function (i, val) {
-      // 	return '<option value="' + val.lang + '" data-shhort="' + val.short + '">' + val.name + '-' + val.short + '</option>';
-      // });
-      // htmlStrArr.splice(0, htmlStrArr.length);
-
       // fetch options while defaulting them when unavailable
       browser.storage.sync.get({
         visualCopyOCRLang: defaults.visualCopyOCRLang,
         visualCopyOCRFontSize: defaults.visualCopyOCRFontSize,
         visualCopySupportDicts: defaults.visualCopySupportDicts,
-        useTableOcr: defaults.useTableOcr || '',
         useDefaultDesktopOcr: defaults.useDefaultDesktopOcr,
         copyAfterProcess: defaults.copyAfterProcess,
         copyType: defaults.copyType,
@@ -152,23 +109,26 @@ $(function () {
         copyTextHotkey: defaults.copyTextHotkey,
         ocrEngine: defaults.ocrEngine,
         status: defaults.status,
+        lmStudioBaseUrl: defaults.lmStudioBaseUrl,
+        lmStudioModel: defaults.lmStudioModel,
+        lmStudioPrompt: defaults.lmStudioPrompt,
+        lmStudioMaxTokens: defaults.lmStudioMaxTokens,
       }, function (items) {
 
         items.visualCopyTextOverlay = 1;
         OPTIONS = items;
-        console.log(items)
-        engine = items.ocrEngine;
-        if (items.ocrEngine === "OcrSpaceSecond"){
-         $('#OcrSpaceSecond').click();
-       }
-        if (items.ocrEngine === "OcrSpaceThird"){
-         $('#OcrSpaceThird').click();
-       }
+        $('#lm-studio-base-url').val(items.lmStudioBaseUrl);
+        $('#lm-studio-model').val(items.lmStudioModel);
+        $('#lm-studio-prompt').val(items.lmStudioPrompt);
+        $('#lm-studio-max-tokens').val(items.lmStudioMaxTokens);
+        browser.storage.local.get({ lmStudioApiKey: '' }, function (localItems) {
+          $('#lm-studio-api-key').val(localItems.lmStudioApiKey);
+        });
+        $('#OcrLmStudio').click();
        if (items.status === 'PRO') {
         $('.show_status').each(function (index, el) {
           $(this).text(items.status);
         });
-        $('#OcrLocal').removeAttr('disabled').parents().removeClass('is-disabled');
         $(".upgrade_status").show();
       } else if (items.status === 'PRO+') {
 
@@ -176,34 +136,17 @@ $(function () {
           $(this).text(items.status);
         });
         $(".upgrade_status").hide();
-        $('#OcrLocal').removeAttr('disabled').parents().removeClass('is-disabled');
       } else if (items.status === 'Free Plan') {
-        const $OcrSpace = $('#OcrSpace');
-        if (!$OcrSpace.attr('checked')) {
-            //items.ocrEngine === "OcrSpaceSecond" ? $('#OcrSpaceSecond').click() : $('#OcrSpace').click();
-            $('#'+items.ocrEngine).click()
-            setTimeout(() => {
-              $('.status-text').removeClass('visible');
-            }, 100)
-          }
           $(".upgrade_status").show();
 
         } else if (items.status === 'Subscription expired') {
           $(".upgrade_status").show();
-          const $OcrSpace = $('#OcrSpace');
-          if (!$OcrSpace.attr('checked')) {
-            //items.ocrEngine === "OcrSpaceSecond" ? $('#OcrSpaceSecond').click() : $('#OcrSpace').click();
-            $('#'+items.ocrEngine).click()
-            setTimeout(() => {
-              $('.status-text').removeClass('visible');
-            }, 100)
-          }
           $('.show_status').each(function (index, el) {
             $(this).text(items.status);
           });
         }
         //radio buttons values
-        $(`#${items.ocrEngine}`).attr('checked', 'checked').parent().addClass('is-checked');
+        $('#OcrLmStudio').attr('checked', 'checked').parent().addClass('is-checked');
 
         //copy options
         $(`.copy-options[value=${items.copyType}]`).attr('checked', 'checked').closest('label').addClass('is-checked');
@@ -212,10 +155,6 @@ $(function () {
 
         // don't persist any triggered changes
         suppressSaves = true;
-
-        if (items.ocrEngine === "OcrSpace") {
-          $('#input-lang').val(items.visualCopyOCRLang);
-        }
 
         $('#ocr-fontsize').val(items.visualCopyOCRFontSize);
         /*set checkbox state(s)*/
@@ -233,15 +172,54 @@ $(function () {
       });
 
 
+  $('#lm-studio-test').click(function () {
+    var $button = $(this);
+    var $status = $('#lm-studio-status');
+    $button.prop('disabled', true);
+    $status.removeClass('success error').text('Connecting to LM Studio...');
+    browser.runtime.sendMessage({
+      evt: 'lmStudioListModels',
+      settings: {
+        baseUrl: $('#lm-studio-base-url').val(),
+        model: $('#lm-studio-model').val(),
+        prompt: $('#lm-studio-prompt').val(),
+        maxTokens: $('#lm-studio-max-tokens').val(),
+        apiKey: $('#lm-studio-api-key').val()
+      }
+    }).then(function (response) {
+      if (!response || !response.result) {
+        throw new Error(response && response.error || 'No response from the extension background worker.');
+      }
+      var $models = $('#lm-studio-models').empty();
+      response.models.forEach(function (modelId) {
+        $('<option>').attr('value', modelId).text(modelId).appendTo($models);
+      });
+      $status.addClass('success').text('Connected. ' + response.models.length + ' model(s) available. Select a vision-capable model; text-only and embedding models will not work.');
+    }).catch(function (error) {
+      $status.addClass('error').text(String(error.message || error));
+    }).then(function () {
+      $button.prop('disabled', false);
+    });
+  });
+
 $('body')
 .on('change', function (e) {
   var $target = $(e.target);
-  var localOcrLangs = [];
 
   if (suppressSaves) {
     return true;
   }
-  if ($target.is('#input-lang')) {
+  if ($target.is('#lm-studio-base-url')) {
+    setChromeSyncStorage({ lmStudioBaseUrl: $target.val().trim() });
+  } else if ($target.is('#lm-studio-model')) {
+    setChromeSyncStorage({ lmStudioModel: $target.val().trim() });
+  } else if ($target.is('#lm-studio-prompt')) {
+    setChromeSyncStorage({ lmStudioPrompt: $target.val() });
+  } else if ($target.is('#lm-studio-max-tokens')) {
+    setChromeSyncStorage({ lmStudioMaxTokens: Math.max(1, parseInt($target.val(), 10) || defaults.lmStudioMaxTokens) });
+  } else if ($target.is('#lm-studio-api-key')) {
+    browser.storage.local.set({ lmStudioApiKey: $target.val().trim() });
+  } else if ($target.is('#input-lang')) {
     setChromeSyncStorage({
       visualCopyOCRLang: $('#input-lang').val()
     });
@@ -252,10 +230,6 @@ $('body')
   } else if ($target.is('#switch-popup-dicts')) {
     setChromeSyncStorage({
       visualCopySupportDicts: $target.parent().hasClass('is-checked')
-    });
-  } else if ($target.is('#switch-table-ocr')) {
-    setChromeSyncStorage({
-      useTableOcr: $target.parent().hasClass('is-checked')
     });
   }  else if ($target.is('#switch-usedesktop-ocr')) {
     setChromeSyncStorage({
@@ -290,163 +264,22 @@ $('body')
         setChromeSyncStorage({
           copyTextHotkey: +$target.val()
         });
-      } else if ($target.is("#OcrLocal")) {
-            //get languages json from exe command line
-            /*check OS type first*/ 
-            const osType = getOS();
-            if (osType == "Linux" ) {
-              var msg = 'Local OCR not supported for Linux!!';
-
-              let buttons = [
-              {
-                label: 'Ok',
-                cb: () => { dialogOverlay.closeDialog(); }
-              }
-              ];
-              dialogOverlay.hardClose();
-              $("#OcrLocal").attr('LocalOcrFound','NO');
-              setTimeout(function () {
-                dialogOverlay.showDialog('Copyfish', msg, buttons);
-              }, 1000);
-
-              return;
-
-            }
-            browser.runtime.sendMessage({
-              evt: 'getLocalOCRLangauges'
-            }).then(function (response) {
-              const resultLangs = response.result;
-              var ocrnameArray = ocrnameArrayForLOcal;
-              if (!resultLangs) {
-                $("#OcrLocal").attr('LocalOcrFound','NO');
-                var msg = 'Error 101: XModule OCR not found. -> Did you install the XModules yet? If you did - and still see this error - please report the issue to tech support.';
-
-                let buttons = [
-                {
-                  label: 'Ok',
-                  cb: () => { dialogOverlay.closeDialog(); }
-                }
-                ];
-                dialogOverlay.hardClose();
-                setTimeout(function () {
-                  dialogOverlay.showDialog('Copyfish', msg, buttons);
-                }, 1000);
-
-                return;
-              }
-              $('.second-engine-text').remove();
-              $('.input-language').removeClass('disabled-background')
-
-              var htmlStrArr = $(ocrnameArray).map(function (i, val) {
-                if(jQuery.inArray(val.lang, resultLangs) !== -1){
-                  return '<option value="' + val.lang + '">' + val.name + '</option>';
-                }
-              });
-              setChromeSyncStorage({
-                localOcrLangs: resultLangs
-              });
-
-              $('#input-lang').prop('disabled', false).html(htmlStrArr.toArray().join(' '));
-              htmlStrArr.splice(0, htmlStrArr.length);
-
-            // render the quick select checkboxes
-            htmlStrArr = $(ocrnameArray).map(function (i, val) {
-              return '<option value="' + val.lang + '" data-short="' + val.short + '">' + val.name + '-' + val.short + '</option>';
+      } else if ($target.is("#OcrLmStudio")) {
+            $('.second-engine-text').remove();
+            $('.input-language').removeClass('disabled-background');
+            var lmStudioLanguages = [{ lang: 'auto', name: 'Auto-Detect', short: 'Auto' }].concat(appConfig.ocr_languages);
+            var htmlStrArr = $(lmStudioLanguages).map(function (i, val) {
+              return '<option value="' + val.lang + '">' + val.name + '</option>';
             });
-
-
-            htmlStrArr.splice(0, htmlStrArr.length);
-
+            $('#input-lang').prop('disabled', false).html(htmlStrArr.toArray().join(' '));
             browser.storage.sync.get([ 'visualCopyOCRLang' ], function ({ visualCopyOCRLang }) {
-              $('#input-lang').val(visualCopyOCRLang);
+              $('#input-lang').val(visualCopyOCRLang || 'auto');
               setChromeSyncStorage({
-                ocrEngine: 'OcrLocal',
-                visualCopyOCRLang: $('#input-lang').val(),
+                ocrEngine: 'OcrLmStudio',
+                visualCopyOCRLang: $('#input-lang').val() || 'auto'
               });
             });
-
-          })
-          }
-          else if ($target.is("#OcrSpace")) {
-
-            var ocrnameArray = appConfig.ocr_languages;
-            $('.second-engine-text').remove();
-            $('.input-language').removeClass('disabled-background')
-            // render the Input Language select box
-            var htmlStrArr = $(ocrnameArray).map(function (i, val) {
-              return '<option value="' + val.lang + '">' + val.name + '</option>';
-            });
-
-            $('#input-lang').prop('disabled', false).html(htmlStrArr.toArray().join(' '));
-            htmlStrArr.splice(0, htmlStrArr.length);
-
-            if (engine !== "OcrSpaceSecond") {
-              setChromeSyncStorage({
-                ocrEngine: $target.val(),
-                visualCopyOCRLang: $('#input-lang').val(),
-              });
-            } else {
-              setChromeSyncStorage({
-                ocrEngine: $target.val()
-              });
-              browser.storage.sync.get([ 'visualCopyOCRLang' ], function ({ visualCopyOCRLang }) {
-                $('#input-lang').val(visualCopyOCRLang);
-              });
-            }
-
-          } else if ($target.is("#OcrSpaceSecond")) {
-
-            $('#input-lang').text('');
-            $('#input-lang').after("<span class='second-engine-text' style='color: #b1b1b1;position: absolute;margin-left: -390px;margin-top: 2px'>Autodetect Language</span>").prop('disabled', false);
-
-            $('.input-language').addClass('disabled-background')
-
-            engine = 'OcrSpaceSecond';
-
-            setChromeSyncStorage({
-              ocrEngine: $target.val()
-            });
-          } else if ($target.is("#OcrSpaceThird")) {
-
-            $('#input-lang').text('');
-            $('#input-lang').after("<span class='second-engine-text' style='color: #b1b1b1;position: absolute;margin-left: -390px;margin-top: 2px'>Autodetect Language</span>").prop('disabled', false);
-
-            $('.input-language').addClass('disabled-background')
-
-            engine = 'OcrSpaceThird';
-
-            setChromeSyncStorage({
-              ocrEngine: $target.val()
-            });
-          } else if ($target.is("#OcrLocal")) {
-            setChromeSyncStorage({
-              ocrEngine: $target.val()
-            });
-            $('.second-engine-text').remove();
-            $('.input-language').removeClass('disabled-background')
-            engine = 'OcrLocal';
-            var ocrnameArray = appConfig.ocr_google_languages;
-
-            // render the Input Language select box
-            var htmlStrArr = $(ocrnameArray).map(function (i, val) {
-              return '<option value="' + val.lang + '">' + val.name + '</option>';
-            });
-
-            $('#input-lang').prop('disabled', false).html(htmlStrArr.toArray().join(' '));
-            htmlStrArr.splice(0, htmlStrArr.length);
-
-            // render the quick select checkboxes
-            htmlStrArr = $(ocrnameArray).map(function (i, val) {
-              return '<option value="' + val.lang + '" data-short="' + val.short + '">' + val.name + '-' + val.short + '</option>';
-            });
-            htmlStrArr.splice(0, htmlStrArr.length);
-
-            // reset Input Language Quickselect if OcrIsChanged
-            setChromeSyncStorage({
-              visualCopyOCRLang: "auto",
-            });
-            // reset Input Language Quickselect if OcrIsChanged
-          }
+      }
         })
         /*.on('click', '.btn-save', function() {
             var quickSelectLangs = [];
@@ -503,9 +336,6 @@ $('body')
   testScreenshot();
   browser.runtime.sendMessage({ evt: "fileaccessGetVersion" });
   browser.runtime.sendMessage({ evt: "fileaccessTest" });
-  browser.storage.sync.set({ localOcrInstalled: false });
-  browser.runtime.sendMessage({ evt: "fileaccessGetVersionLocal" });
-  browser.runtime.sendMessage({ evt: "fileaccessTestOcrLocal" });
 
 
   browser.runtime.onMessage.addListener(
@@ -518,27 +348,13 @@ $('body')
           $('.status-box.fileaccess_module-span a').text('Check for update');
           
         }
-      }else if(request.evt === "fileaccess_module_version_local"){
-        $('.status-box.local_fileaccess_module-span span:first-of-type').text(`Installed`).css({ color: "#008000" });
-        $('.status-box.local_fileaccess_module-span a').text('Check for update');
-        browser.storage.sync.set({ localOcrInstalled: true });
-      }
-      else if (request.evt === "fileaccess_module_test") {
+      } else if (request.evt === "fileaccess_module_test") {
         if (request.result) {
           $('.status-box.status-box.fileaccess_module-span span:nth-of-type(2)').text('Enabled').css({ color: "#008000", opacity: 0 }).
           animate({ opacity: 1 }, 1000);
         }
         else {
           $('.status-box.status-box.fileaccess_module-span span:nth-of-type(2)').text('Disabled').css({ color: "red", opacity: 0 }).
-          animate({ opacity: 1 }, 1000);
-        }
-      } else if (request.evt === "fileaccess_module_test_local") {
-        if (request.result) {
-          $('.status-box.local_fileaccess_module-span span:nth-of-type(2)').text('Enabled').css({ color: "#008000", opacity: 0 }).
-          animate({ opacity: 1 }, 1000);
-        }
-        else {
-          $('.status-box.local_fileaccess_module-span span:nth-of-type(2)').text('Disabled').css({ color: "red", opacity: 0 }).
           animate({ opacity: 1 }, 1000);
         }
       } else if (request.evt === "not_installed") {
@@ -584,14 +400,6 @@ $('body')
     $('.status-box.fileaccess_module-span span:nth-of-type(2)').text('Testing...').delay(500).
     queue(next => {
       browser.runtime.sendMessage({ evt: "fileaccessTest" });
-      next();
-    });
-  });
-
-  $('#check-update-fileaccess-local').click(() => {
-    $('.status-box.local_fileaccess_module-span span:nth-of-type(2)').text('Testing...').delay(500).
-    queue(next => {
-      browser.runtime.sendMessage({ evt: "fileaccessTestOcrLocal" });
       next();
     });
   });
@@ -653,8 +461,6 @@ $('body')
                 });
 
                 $('.copy-options:not(#copy_text)').each((i, el) => $(el).prop('disabled', true).closest('label').addClass('is-disabled'))
-
-                        $('#OcrLocal').removeAttr('disabled').click().parents().removeClass('is-disabled');
 
                 $('#status_msg_success').text("PRO plan activated");
 
@@ -763,8 +569,6 @@ $('body')
               });
               $('.copy-options').each((i, el) => $(el).prop('disabled', false).closest('label').removeClass('is-disabled'))
               $('#copy_text').attr('checked', 'checked').closest('label').addClass('is-checked');
-                    $('#OcrLocal').removeAttr('disabled').click().parents().removeClass('is-disabled');
-
               $('#switch-auto-translate').removeAttr('disabled').click().parents().removeClass('is-disabled');
               $('#status_msg_success').text("PRO+ plan activated");
               setTimeout(function () {

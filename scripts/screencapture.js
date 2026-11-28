@@ -10,17 +10,9 @@ var _activeTabId = 'tab-0-0';
 var MARKDOWN_TAB_ID = 'tab-0-3';
 
 function _renderMarkdownPane(sourceVal) {
-	browser.storage.sync.get({ ocrEngine: '' }, function (opts) {
-		if (opts.ocrEngine !== 'OcrSpaceThird') {
-			$('#md-render-output').html(
-				'<p class="md-engine-notice">Image to Markdown is a feature of OCR Engine 3</p>'
-			);
-			return;
-		}
-		var text = (sourceVal !== undefined) ? sourceVal
-			: ($('.ocrext-ocr-message.ocrext-result').first().val() || '');
-		$('#md-render-output').html(window.renderMarkdown(text));
-	});
+	var text = (sourceVal !== undefined) ? sourceVal
+		: ($('.ocrext-ocr-message.ocrext-result').first().val() || '');
+	$('#md-render-output').html(window.renderMarkdown(text));
 }
 
 document.addEventListener("tabbis", e => {
@@ -199,39 +191,15 @@ let ScreenCap = {
 			if (request.evt === 'desktopcaptureData') {
 				console.log(request)
 
-				if (request.ocrEngine == "OcrLocal") {
-
-						// enable only if resources are loaded and available
-						if (request.result.buffer) {
-							resizedataURL(`data:application/octet-stream;base64,${request.result.buffer}`).done(function (resultDataUri) {
-								request.result.buffer = resultDataUri;
-								$('#copyfish-tab-image').attr('src', `${request.result.buffer}`)
-								browser.runtime.sendMessage({ evt: "translateDesktopCapturedImage", data: `${request.result.buffer}`,imagepath: `${request.imagepath}`})
-								const setImage = ScreenCap.readFileAsDataURL(request.result);
-								$('.placeholder')
-								.text(browser.i18n.getMessage('screenCaptureNotify'))
-								.addClass('notify');
-							});
-						} else {
-							$('#copyfish-tab-image').attr('src', request.result);
-							browser.runtime.sendMessage({ 	evt: "translateDesktopCapturedImage",
-								imagepath: request.imagepath,
-								data: request.result,
-								ocrText: request.ocrText || '',
-								overlayInfo : request.overlayInfo || '',
-								forExternalTab:request.forExternalTab || 0,
-								translatedTextIfAny	: request.translatedTextIfAny || '',
-								currentZoomLevel	: request.currentZoomLevel || 0,
-							})
-						}	
-
-					}else{
-				// enable only if resources are loaded and available
 				if (request.result.buffer) {
 					resizedataURL(`data:application/octet-stream;base64,${request.result.buffer}`).done(function (resultDataUri) {
 						request.result.buffer = resultDataUri;
 						$('#copyfish-tab-image').attr('src', `${request.result.buffer}`)
-						browser.runtime.sendMessage({ evt: "translateDesktopCapturedImage", data: `${request.result.buffer}` })
+						browser.runtime.sendMessage({
+							evt: "translateDesktopCapturedImage",
+							data: `${request.result.buffer}`,
+							imagepath: request.imagepath || ''
+						})
 						const setImage = ScreenCap.readFileAsDataURL(request.result);
 						$('.placeholder')
 						.text(browser.i18n.getMessage('screenCaptureNotify'))
@@ -248,8 +216,7 @@ let ScreenCap = {
 						translatedTextIfAny	: request.translatedTextIfAny || '',
 						currentZoomLevel	: request.currentZoomLevel || 0,
 					})
-				}	
-			}
+				}
 		} else if (request.evt === 'copyToClipboard') {
 			copyToClipboard(request, sendResponse);
 		}

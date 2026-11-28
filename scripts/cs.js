@@ -35,8 +35,6 @@
 	var ISPOSITIONED = false;
 	var OCR_DIMENSION_ERROR = browser.i18n.getMessage('ocrDimensionError');
 	var TextOverlay = window.__TextOverlay__;
-	var OcrEngine = null;
-	var _currentOcrXhr = null;
 	var _ocrCancelled = false;
 	let dialogOverlay = window.__copyFishHtmlDialog__;
 
@@ -56,26 +54,16 @@
 
 
 	var _searchOCRLanguageList = function (lang) {
-		var result = '';
-		if (OPTIONS.ocrEngine == "OcrLocal") {
-			$.each(APPCONFIG.ocr_languages, function (i, v) {
-				if (v.lang === lang) {
-					result = v;
-					return false;
-				}
-			});
-		}else if (OPTIONS.ocrEngine === "OcrSpace") {
-			$.each(APPCONFIG.ocr_languages, function (i, v) {
-				if (v.lang === lang) {
-					result = v;
-					return false;
-				}
-			});
-		} else if (OPTIONS.ocrEngine === "OcrSpaceSecond") {
-			return true
-		} else if (OPTIONS.ocrEngine === "OcrSpaceThird") {
-			return true
+		if (lang === 'auto') {
+			return { lang: 'auto', name: 'Auto-Detect' };
 		}
+		var result = '';
+		$.each(APPCONFIG.ocr_languages, function (i, v) {
+			if (v.lang === lang) {
+				result = v;
+				return false;
+			}
+		});
 		return result;
 	};
 
@@ -107,14 +95,15 @@
 		return res;
 	};
 	var _setLanguageOnUI = function () {
-		var ocrLang = (OPTIONS.ocrEngine === "OcrSpaceSecond" || OPTIONS.ocrEngine === "OcrSpaceThird") ? "Auto-Detect" : _getLanguage('OCR', OPTIONS.visualCopyOCRLang);
+		var autoDetect = OPTIONS.visualCopyOCRLang === 'auto';
+		var ocrLang = autoDetect ? "Auto-Detect" : _getLanguage('OCR', OPTIONS.visualCopyOCRLang);
 		$('.ocrext-label.ocrext-message span')
 		.text('(' + ocrLang + ')')
 		.attr({
 			title: ocrLang
 		});
 		//autodetect for second and third engine
-		if (OPTIONS.ocrEngine === "OcrSpaceSecond" || OPTIONS.ocrEngine === "OcrSpaceThird") {
+		if (autoDetect) {
 			$('.ocrext-result').attr('dir', 'ltr');
 			return
 		}
@@ -151,14 +140,8 @@
 		 	$('.ocrext-wrapper').css('zIndex', MAX_ZINDEX);
 		 }
 		};
-		var _isImageParseError = function (data) {
-			return data && data.ParsedResults && data.ParsedResults.length && data.ParsedResults[ 0 ].FileParseExitCode === -10;
-		};
 		var ENGINES = [
-			{ value: 'OcrSpace',       label: 'OCR Engine 1' },
-			{ value: 'OcrSpaceSecond', label: 'OCR Engine 2' },
-			{ value: 'OcrSpaceThird',  label: 'OCR Engine 3' },
-			{ value: 'OcrLocal',       label: 'Local OCR' }
+			{ value: 'OcrLmStudio', label: 'LM Studio' }
 		];
 
 		var _getEngineLabel = function(value) {
@@ -167,7 +150,6 @@
 		};
 
 		var _drawEngineSelector = function () {
-			var localOcrInstalled = OPTIONS.localOcrInstalled;
 			var $btnContainer = $('.ocrext-quickselect-btn-container');
 			$btnContainer.empty();
 			var currentLabel = _getEngineLabel(OPTIONS.ocrEngine);
@@ -181,7 +163,6 @@
 
 			var $panel = $('<div class="ocrext-engine-panel"></div>');
 			$.each(ENGINES, function(i, e) {
-				if (e.value === 'OcrLocal' && !localOcrInstalled) return;
 				var $item = $('<div class="ocrext-engine-item' +
 					(OPTIONS.ocrEngine === e.value ? ' selected' : '') +
 					'" data-engine="' + e.value + '">' +
@@ -482,9 +463,7 @@
 				copyAfterProcess: '',
 				copyType: '',
 				visualCopySupportDicts: '',
-				useTableOcr: '',
 				visualCopyQuickSelectLangs: [],
-				localOcrInstalled: false,
 				visualCopyTextOverlay: '',
 				openGrabbingScreenHotkey: 0,
 				closePanelHotkey: 0,
@@ -594,37 +573,6 @@
 	//
 	//
 	// }
-
-	async function dataURItoBlob(dataURI) {
-		//Todo zoom 0.5 mode prototype
-		// if ($('#zoom-btn') && $('#zoom-btn').data('value') === 0.5){
-		// 	const $ocrRext = $('#ocrext-canOrig');
-		// 	let resize = {
-		// 		width: $ocrRext.width() * 2,
-		// 		height: $ocrRext.height() * 2
-		// 	};
-		// 	dataURI = await resizeImage(dataURI,resize.width, resize.height);
-		// }
-		// convert base64/URLEncoded data component to raw binary data held in a string
-		var byteString;
-		if (dataURI.split(',')[ 0 ].indexOf('base64') >= 0) {
-			byteString = atob(dataURI.split(',')[ 1 ]);
-		} else {
-			byteString = unescape(dataURI.split(',')[ 1 ]);
-		}
-		// separate out the mime component
-		var mimeString = dataURI.split(',')[ 0 ].split(':')[ 1 ].split(';')[ 0 ];
-		// write the bytes of the string to a typed array
-		var ia = new Uint8Array(byteString.length);
-		for (var i = 0; i < byteString.length; i++) {
-			ia[ i ] = byteString.charCodeAt(i);
-		}
-		return new Promise((resolve, reject) => {
-			resolve(
-				new Blob([ ia ], { type: mimeString })
-				)
-		});
-	}
 
 	/*depends on the global variables startCx,startCy,endCx,endCy
 	 * will not work if layout changes in between calls, but there is no way to detect this.
@@ -744,204 +692,6 @@
 		}
 	}
 
-	/*
-	 * Returns the ID of the most responsive server
-	 */
-	 function _getOCRServer() {
-	 	var $dfd = $.Deferred();
-	 	if (isFirefox) {
-	 		browser.runtime.sendMessage({
-	 			evt: 'get-best-server'
-	 		}).then(function (response) {
-	 			$dfd.resolve(response.server.id);
-	 		});
-	 	} else {
-	 		browser.runtime.sendMessage({
-	 			evt: 'get-best-server'
-	 		}, function (response) {
-	 			$dfd.resolve(response.server.id);
-	 		});
-	 	}
-	 	return $dfd;
-	 }
-
-	/*
-	 * Handles the AJAX POST calls to OCR API.
-	 * Failover logic happens here!
-	 */
-	function _postToOCR($ocrPromise, postData, attempt, second_engine = false, third_engine = false) {
-		if (_ocrCancelled) { $ocrPromise.reject({ type: 'cancelled', stat: 'Cancelled' }); return; }
-		var formData = new FormData();
-		OPTIONS && OPTIONS.useTableOcr && !third_engine && (formData.append('isTable', true));
-		
-		// Engine 1: send explicit language code; Engine 2+3: send 'auto' (API auto-detects)
-		if (!second_engine && !third_engine && postData.language) {
-			formData.append('language', postData.language);
-		} else if (second_engine || third_engine) {
-			formData.append('language', 'auto');
-		}
-		
-		formData.append('file', postData.blob, postData.fileName);
-		formData.append('OCREngine', third_engine ? "3" : (second_engine ? "2" : "1"));
-		
-		// Engine 3 returns no overlay data — do not request it
-		if (OPTIONS.visualCopyTextOverlay && !third_engine) {
-			formData.append('isOverlayRequired', true);
-		}
-		
-
-		_getOCRServer().done(function (serverId) {
-			if (_ocrCancelled) { $ocrPromise.reject({ type: 'cancelled', stat: 'Cancelled' }); return; }
-			var startTime;
-			var serverList = APPCONFIG.ocr_api_list;
-			var maxAttempts = serverList.length;
-			var ocrAPIInfo = $.grep(serverList, function (el) {
-				return el.id === serverId;
-			})[ 0 ];
-			formData.append('apikey', ocrAPIInfo.ocr_api_key);
-			attempt += 1;
-			startTime = Date.now();
-			_currentOcrXhr = $.ajax({
-				url: ocrAPIInfo.ocr_api_url,
-				data: formData,
-				dataType: 'json',
-				cache: false,
-				contentType: false,
-				processData: false,
-				timeout: APPCONFIG.ocr_timeout,
-				type: 'POST',
-				success: function (data) {
-					var result;
-					data = data || {};
-					// retry if any error condition is met and if any servers are still available
-					if ((typeof data === 'string' ||
-						// OCRExitCode = -10 corresponds to a parse error due to malformed/blurry image. Not the server's fault
-						data.IsErroredOnProcessing ||
-						data.OCRExitCode !== 1) && !_isImageParseError(data) &&
-						attempt < maxAttempts) {
-						// sometimes an error string is returned
-					if (isFirefox) {
-						browser.runtime.sendMessage({
-							evt: 'set-server-responsetime',
-							serverId: ocrAPIInfo.id,
-							serverResponseTime: -1
-						}).then(function () {
-							OCRTranslator.setStatus('progress',
-								'Retrying on server ' + (attempt + 1) + ' of ' + maxAttempts + '\u2026', true);
-							formData = null;
-							_postToOCR($ocrPromise, postData, attempt, second_engine, third_engine);
-						});
-					} else {
-						browser.runtime.sendMessage({
-							evt: 'set-server-responsetime',
-							serverId: ocrAPIInfo.id,
-							serverResponseTime: -1
-						}, function () {
-							OCRTranslator.setStatus('progress',
-								'Retrying on server ' + (attempt + 1) + ' of ' + maxAttempts + '\u2026', true);
-							formData = null;
-							_postToOCR($ocrPromise, postData, attempt, second_engine, third_engine);
-						});
-					}
-					return false;
-				}
-				if (typeof data === 'string') {
-					$ocrPromise.reject({
-						type: 'OCR',
-						stat: 'OCR conversion failed',
-						message: data,
-						details: data,
-						code: data
-					});
-				} else if (data.IsErroredOnProcessing) {
-					$ocrPromise.reject({
-						type: 'OCR',
-						stat: 'OCR conversion failed',
-						message: data.ErrorMessage,
-						details: data.ErrorDetails,
-						code: data.OCRExitCode
-					});
-				} else if (data.OCRExitCode === 1) {
-					browser.runtime.sendMessage({
-						evt: 'set-server-responsetime',
-						serverId: ocrAPIInfo.id,
-						serverResponseTime: (Date.now() - startTime) / 1000
-					});
-					var parsed = data.ParsedResults && data.ParsedResults[0];
-					$ocrPromise.resolve(parsed ? parsed.ParsedText : '', parsed ? parsed.TextOverlay : null);
-				} else {
-					result = data.ParsedResults && data.ParsedResults[0];
-					$ocrPromise.reject({
-						type: 'OCR',
-						stat: 'OCR conversion failed',
-						message: result ? result.ErrorMessage : '',
-						details: result ? result.ErrorDetails : '',
-						code: result ? result.FileParseExitCode : data.OCRExitCode
-					});
-				}
-			},
-			error: function (x, t) {
-				var errData;
-				var stat;
-				if (t === 'abort') {
-					$ocrPromise.reject({ type: 'cancelled', stat: 'Cancelled' });
-					return;
-				}
-				if (attempt < maxAttempts) {
-					if (isFirefox) {
-						browser.runtime.sendMessage({
-							evt: 'set-server-responsetime',
-							serverId: ocrAPIInfo.id,
-							serverResponseTime: -1
-						}).then(function () {
-							OCRTranslator.setStatus('progress',
-								'Retrying on server ' + (attempt + 1) + ' of ' + maxAttempts + '\u2026', true);
-							formData = null;
-							_postToOCR($ocrPromise, postData, attempt, second_engine, third_engine);
-						});
-					} else {
-						browser.runtime.sendMessage({
-							evt: 'set-server-responsetime',
-							serverId: ocrAPIInfo.id,
-							serverResponseTime: -1
-						}, function () {
-							OCRTranslator.setStatus('progress',
-								'Retrying on server ' + (attempt + 1) + ' of ' + maxAttempts + '\u2026', true);
-							formData = null;
-							_postToOCR($ocrPromise, postData, attempt, second_engine, third_engine);
-						});
-					}
-					return false;
-				}
-				try {
-					errData = JSON.parse(x.responseText);
-				} catch (e) {
-					errData = '';
-				}
-				if (t === 'timeout') {
-					stat = 'OCR request timed out';
-				} else if (x.status === 404) {
-					stat = 'OCR service is currently unavailable';
-				} else if (t == 'error') {
-						// Probably no internet connection or server is not reached...
-						stat = 'No internet connection, or can not reach OCR server';
-					} else {
-						stat = 'An error occurred during OCR';
-					}
-					$ocrPromise.reject({
-						type: 'OCR',
-						stat: stat,
-						message: stat,
-						details: null,
-						code: null,
-						data: errData
-					});
-				}
-			});
-});
-}
-
-
 function fullViewAvailable(el) {
 	var elementTop = $(el).offset().top;
 	var elementBottom = elementTop + $(el).outerHeight();
@@ -970,10 +720,40 @@ function adjustHeightScreenCapture() {
 	 *
 	 */
 
+	 const _postToLmStudio = ($ocr, dataURI) => {
+		if (_ocrCancelled) {
+			$ocr.reject({ type: 'cancelled', stat: 'Cancelled' });
+			return;
+		}
+		Promise.resolve().then(function () {
+			return browser.runtime.sendMessage({
+				evt: 'lmStudioOcr',
+				ocrLang: OPTIONS.visualCopyOCRLang || 'auto',
+				imageDataUrl: dataURI
+			});
+		}).then(function (response) {
+			if (!response || !response.result) {
+				throw new Error(response && response.error || 'No response from the LM Studio background worker.');
+			}
+			var parsed = response.result.ParsedResults && response.result.ParsedResults[0];
+			if (!parsed) {
+				throw new Error('LM Studio returned an invalid OCR response.');
+			}
+			$ocr.resolve(parsed.ParsedText || '', null);
+		}).catch(function (error) {
+			$ocr.reject({
+				type: 'OCR',
+				stat: 'LM Studio OCR failed',
+				message: String(error.message || error),
+				details: error,
+				code: 'LM_STUDIO_ERROR'
+			});
+		});
+	};
+
 	 const _processOCRTranslate = (request={}) => {
 		// var data = new FormData();
 		var dataURI;
-		var ocrPostData;
 		var $ocr = $.Deferred();
 		var $process = $.Deferred();
 		var ocrStartTime = Date.now();
@@ -1002,10 +782,6 @@ function adjustHeightScreenCapture() {
 		// in settings are transferred to existing sessions as well
 		getOptions().done(function () {
 			_setOCRFontSize();
-			if (OPTIONS.ocrEngine != null) {
-				//select Ocr Engine
-				OcrEngine = OPTIONS.ocrEngine;
-			}
 			OCRTranslator.resetOverlayInformation();
 			$process
 			.done(function (fromCache) {
@@ -1041,7 +817,6 @@ function adjustHeightScreenCapture() {
 					// dereference expensive objects, just in case
 					// everything terminates with $process, single point of extry/exit
 					dataURI = null;
-					ocrPostData = null;
 					$canOrig = null;
 					$ocr = null;
 					onOCRCopy(true)
@@ -1083,104 +858,22 @@ return false;
 
 			// Disable widget, show spinner
 			_ocrCancelled = false;
-			_currentOcrXhr = null;
 			OCRTranslator.disableContent();
 			OCRTranslator.checkDesktopCaptureModule();
 			OCRTranslator.setStatus('progress',
 				browser.i18n.getMessage('ocrProgressStatus'), true);
-			// POST to OCR.
-			ocrPostData = {};
-			ocrPostData.language = OPTIONS.visualCopyOCRLang;
-			if (USE_JPEG) {
-				dataURI = $canOrig.get(0).toDataURL('image/jpeg', JPEG_QUALITY);
-				ocrPostData.fileName = 'ocr-file.jpg';
-				dataURItoBlob(dataURI).then(function (url) {
-					ocrPostData.blob = url;
-					//check Ocr Engine
-					if (OcrEngine === "OcrSpace") {
-						_postToOCR($ocr, ocrPostData, 0);
-					}else if (OcrEngine === "OcrLocal") {
-						var ocrLang =   OPTIONS.visualCopyOCRLang;
-						browser.runtime.sendMessage({
-							evt: 'captureScreenLocalOcr',
-							ocrLang:ocrLang,
-							imagepath:dataURI
-						}).then(function (response) {
-							console.log(response)
-
-						})
-					}
-					else if (OcrEngine === "OcrSpaceSecond") {
-						_postToOCR($ocr, ocrPostData, 0, true);
-					} else if (OcrEngine === "OcrSpaceThird") {
-						_postToOCR($ocr, ocrPostData, 0, false, true);
-					}
+			// LM Studio accepts the canvas image directly as a Base64 data URL.
+			dataURI = USE_JPEG ?
+				$canOrig.get(0).toDataURL('image/jpeg', JPEG_QUALITY) :
+				$canOrig.get(0).toDataURL();
+			if (request.ocrText && request.forExternalTab) {
+				$ocr.resolve(request.ocrText, request.overlayInfo || '', {
+					translatedTextIfAny: request.translatedTextIfAny || '',
+					currentZoomLevel: request.currentZoomLevel || 0,
+					fromCache: true
 				});
 			} else {
-				dataURI = $canOrig.get(0).toDataURL();
-				ocrPostData.fileName = 'ocr-file.png';
-				dataURItoBlob(dataURI).then(function (url) {
-					ocrPostData.blob = url;
-					//check Ocr Engine
-					if(request.ocrText && request.forExternalTab){
-						return $ocr.resolve(request.ocrText, request.overlayInfo || '', { 
-							translatedTextIfAny: request.translatedTextIfAny || '',
-							currentZoomLevel   : request.currentZoomLevel || 0,
-							fromCache          : true
-						});
-					}
-					if (OcrEngine === "OcrSpace") {
-						_postToOCR($ocr, ocrPostData, 0);
-
-					} else if (OcrEngine === "OcrLocal") {
-						var ocrLang =   OPTIONS.visualCopyOCRLang;
-						browser.runtime.sendMessage({
-							evt: 'captureScreenLocalOcr',
-							ocrLang:ocrLang,
-							imagepath:dataURI
-						}).then(function (data) {
-							console.log(data)
-							var result;
-							
-							data = data.result || {};
-							
-							if (typeof data === 'string') {
-								$ocr.reject({
-									type: 'OCR',
-									stat: 'OCR conversion failed',
-									message: data,
-									details: data,
-									code: data
-								});
-							} else if (data.IsErroredOnProcessing) {
-								$ocr.reject({
-									type: 'OCR',
-									stat: 'OCR conversion failed',
-									message: data.ErrorMessage,
-									details: data.ErrorDetails,
-									code: data.OCRExitCode
-								});
-							} else if (!data.IsErroredOnProcessing || data.OCRExitCode === 0) {
-								$ocr.resolve(data.ParsedResults[ 0 ].ParsedText, data.ParsedResults[ 0 ].TextOverlay);
-							} else {
-								result = 'OCRCommandLine stopped working';
-								$ocr.reject({
-									type: 'OCR',
-									stat: 'OCR conversion failed',
-									message: result.ErrorMessage,
-									details: result.ErrorDetails,
-									code: result.FileParseExitCode
-								});
-							}
-
-
-						})
-					}else if (OcrEngine === "OcrSpaceSecond") {
-						_postToOCR($ocr, ocrPostData, 0, true);
-					} else if (OcrEngine === "OcrSpaceThird") {
-						_postToOCR($ocr, ocrPostData, 0, false, true);
-					}
-				});
+				_postToLmStudio($ocr, dataURI);
 			}
 			/*
 			 * $process::done can be called only if OCR and translation succeed
@@ -1852,10 +1545,6 @@ _initialize: function () {
 		 		e.stopImmediatePropagation();
 		 		e.preventDefault();
 		 		_ocrCancelled = true;
-		 		if (_currentOcrXhr) {
-		 			_currentOcrXhr.abort();
-		 			_currentOcrXhr = null;
-		 		}
 		 	})
 		 	.on('click', '.ocrext-ocr-recapture', onOCRRecapture)
 		 	.on('click', '.ocrext-ocr-sendocr', onOCRRedo)
@@ -1875,7 +1564,6 @@ _initialize: function () {
 		 		var newEngine = $(this).data('engine');
 		 		$('.ocrext-engine-panel').removeClass('open');
 		 		setOptions({ ocrEngine: newEngine }).done(function () {
-		 			OcrEngine = OPTIONS.ocrEngine;
 		 			_drawEngineSelector();
 		 			_setLanguageOnUI();
 		 			onOCRReprocess();

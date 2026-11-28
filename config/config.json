@@ -10,27 +10,16 @@
         "openGrabbingScreenHotkey": 49,
         "closePanelHotkey": 50,
         "copyTextHotkey": 51,
-        "ocrEngine": "OcrSpaceSecond",
+        "ocrEngine": "OcrLmStudio",
         "copyType": "Text",
         "transitionEngine": false,
         "status": "Free Plan",
-        "useTableOcr": false,
-        "useDefaultDesktopOcr": false
+        "useDefaultDesktopOcr": false,
+        "lmStudioBaseUrl": "http://127.0.0.1:1234/v1",
+        "lmStudioModel": "",
+        "lmStudioPrompt": "Perform OCR on the attached image. Transcribe all visible text exactly, preserving reading order, line breaks, punctuation, and the original languages. Expected OCR language: {language}. If the expected language is Auto-Detect, identify English or Simplified Chinese automatically. Return only the transcription without commentary or Markdown fences. Do not invent text. If no text is visible, return an empty response.",
+        "lmStudioMaxTokens": 4096
     },
-    "ocr_api_list": [
-        {
-            "id": "1",
-            "ocr_api_key": "Your-API-Key-Here",
-            "ocr_api_url": "https://apipro1.ocr.space/parse/image"
-        },
-        {
-            "id": "2",
-            "ocr_api_key": "Your-API-Key-Here",
-            "ocr_api_url": "https://apipro2.ocr.space/parse/image"
-        }
-    ],
-    "ocr_server_reset_time": 86400,
-    "ocr_timeout": 15000,
     "ocr_languages": [
         {
             "lang": "eng",
@@ -38,109 +27,9 @@
             "short": "EN"
         },
         {
-            "lang": "ara",
-            "name": "Arabic",
-            "short": "AR"
-        },
-        {
             "lang": "chs",
-            "name": "ChineseSimplified",
+            "name": "Chinese Simplified",
             "short": "简"
-        },
-        {
-            "lang": "cht",
-            "name": "ChineseTraditional",
-            "short": "繁"
-        },
-        {
-            "lang": "ce",
-            "name": "Czech",
-            "short": "CS"
-        },
-        {
-            "lang": "dan",
-            "name": "Danish",
-            "short": "DA"
-        },
-        {
-            "lang": "dut",
-            "name": "Dutch",
-            "short": "NL"
-        },
-        {
-            "lang": "fin",
-            "name": "Finnish",
-            "short": "FI"
-        },
-        {
-            "lang": "fre",
-            "name": "French",
-            "short": "FR"
-        },
-        {
-            "lang": "ger",
-            "name": "German",
-            "short": "DE"
-        },
-        {
-            "lang": "gre",
-            "name": "Greek",
-            "short": "EL"
-        },
-        {
-            "lang": "hun",
-            "name": "Hungarian",
-            "short": "HU"
-        },
-        {
-            "lang": "ita",
-            "name": "Italian",
-            "short": "IT"
-        },
-        {
-            "lang": "jpn",
-            "name": "Japanese",
-            "short": "JP"
-        },
-        {
-            "lang": "kor",
-            "name": "Korean",
-            "short": "KO"
-        },
-        {
-            "lang": "nor",
-            "name": "Norwegian",
-            "short": "NN"
-        },
-        {
-            "lang": "pol",
-            "name": "Polish",
-            "short": "PL"
-        },
-        {
-            "lang": "por",
-            "name": "Portuguese",
-            "short": "PT"
-        },
-        {
-            "lang": "rus",
-            "name": "Russian",
-            "short": "RU"
-        },
-        {
-            "lang": "spa",
-            "name": "Spanish",
-            "short": "ES"
-        },
-        {
-            "lang": "swe",
-            "name": "Swedish",
-            "short": "SV"
-        },
-        {
-            "lang": "tur",
-            "name": "Turkish",
-            "short": "TR"
         }
     ]
 }

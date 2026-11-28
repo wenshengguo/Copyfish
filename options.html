@@ -20,29 +20,9 @@
         <label>OCR Engine</label>
       </div>
       <div class="mdl-cell mdl-cell--7-col OcrEngine">
-        <label class="mdl-radio mdl-js-radio mdl-js-ripple-effect" for="OcrSpace">
-          <input type="radio" id="OcrSpace" name="OCR" class="mdl-radio__button" value="OcrSpace">
-          <span class="mdl-radio__label">OCR Engine 1
-            (<a class="options-link" target="_blank" href="https://ocr.space/rd/copyfish?help=ocr1">fastest OCR</a>)
-          </span>
-        </label>
-        <label class="mdl-radio mdl-js-radio mdl-js-ripple-effect" for="OcrSpaceSecond">
-          <input type="radio" id="OcrSpaceSecond" name="OCR" class="mdl-radio__button" value="OcrSpaceSecond">
-          <span class="mdl-radio__label">OCR Engine 2
-            (Default: Fast & <a class="options-link" target="_blank" href="https://ocr.space/rd/copyfish?help=ocr2">very good OCR</a>)
-          </span>
-        </label>
-        <label class="mdl-radio mdl-js-radio mdl-js-ripple-effect" for="OcrSpaceThird">
-          <input type="radio" id="OcrSpaceThird" name="OCR" class="mdl-radio__button" value="OcrSpaceThird">
-          <span class="mdl-radio__label">OCR Engine 3
-		  (<a class="options-link" target="_blank" href="https://ocr.space/rd/copyfish?help=ocr3">Best OCR, most languages</a>, but slower and no overlay)
-		  </span>
-        </label>
-        <label class="mdl-radio mdl-js-radio mdl-js-ripple-effect" for="OcrLocal">
-          <input type="radio" id="OcrLocal" name="OCR" class="mdl-radio__button" value="OcrLocal">
-          <span class="mdl-radio__label">XModule Local OCR
-            (<a class="options-link" target="_blank" href="https://ocr.space/rd/copyfish?help=xmodule-ocr">Install Link</a>)
-          </span>
+        <label class="mdl-radio mdl-js-radio mdl-js-ripple-effect" for="OcrLmStudio">
+          <input type="radio" id="OcrLmStudio" name="OCR" class="mdl-radio__button" value="OcrLmStudio" checked>
+          <span class="mdl-radio__label">LM Studio (local vision LLM)</span>
         </label>
       </div>
     </div>
@@ -57,10 +37,48 @@
               </div>
             </div>
 
-
-  
-
-
+    <section class="lm-studio-settings" id="lm-studio-settings">
+      <div class="mdl-grid subtitle">
+        <h2>LM Studio Local Vision OCR</h2>
+      </div>
+      <p>Start the local server in LM Studio, then select any downloaded model that supports image input. Requests are sent directly from this extension to your server; XModules are only needed for desktop screenshots.</p>
+      <div class="mdl-grid options-container">
+        <div class="mdl-cell mdl-cell--5-col label"><label for="lm-studio-base-url">OpenAI-compatible base URL</label></div>
+        <div class="mdl-cell mdl-cell--7-col">
+          <input type="url" id="lm-studio-base-url" placeholder="http://127.0.0.1:1234/v1" spellcheck="false">
+        </div>
+      </div>
+      <div class="mdl-grid options-container">
+        <div class="mdl-cell mdl-cell--5-col label"><label for="lm-studio-model">Vision model identifier</label></div>
+        <div class="mdl-cell mdl-cell--7-col lm-studio-model-row">
+          <input type="text" id="lm-studio-model" list="lm-studio-models" placeholder="Select or enter a model ID" autocomplete="off" spellcheck="false">
+          <datalist id="lm-studio-models"></datalist>
+          <button type="button" id="lm-studio-test">Test / Load models</button>
+        </div>
+      </div>
+      <div class="lm-studio-status" id="lm-studio-status" role="status"></div>
+      <div class="mdl-grid options-container">
+        <div class="mdl-cell mdl-cell--5-col label"><label for="lm-studio-api-key">API token (optional)</label></div>
+        <div class="mdl-cell mdl-cell--7-col">
+          <input type="password" id="lm-studio-api-key" autocomplete="off">
+          <small>Stored in extension local storage, not synchronized.</small>
+        </div>
+      </div>
+      <div class="mdl-grid options-container">
+        <div class="mdl-cell mdl-cell--5-col label"><label for="lm-studio-max-tokens">Maximum output tokens</label></div>
+        <div class="mdl-cell mdl-cell--7-col">
+          <input type="number" id="lm-studio-max-tokens" min="1" step="1">
+        </div>
+      </div>
+      <div class="mdl-grid options-container">
+        <div class="mdl-cell mdl-cell--5-col label"><label for="lm-studio-prompt">OCR prompt</label></div>
+        <div class="mdl-cell mdl-cell--7-col">
+          <textarea id="lm-studio-prompt" rows="6" spellcheck="false"></textarea>
+          <small>Use <code>{language}</code> to insert the selected OCR language or Auto-Detect.</small>
+        </div>
+      </div>
+      <p>See the <a class="options-link" target="_blank" href="https://lmstudio.ai/docs/app/api/endpoints/openai">LM Studio OpenAI compatibility documentation</a>. Text-only and embedding models cannot perform image OCR.</p>
+    </section>
 
     <div class="mdl-grid options-container font-size-options">
       <div class="mdl-cell mdl-cell--5-col label">
@@ -92,18 +110,6 @@
       <div class="mdl-cell mdl-cell--7-col">
         <label class="mdl-switch mdl-js-switch mdl-js-ripple-effect popup-dicts" for="switch-popup-dicts">
           <input type="checkbox" id="switch-popup-dicts" class="mdl-switch__input" checked />
-          <span class="mdl-switch__label"></span>
-        </label>
-      </div>
-    </div>
-
-    <div class="mdl-grid options-container translate-options">
-      <div class="mdl-cell mdl-cell--5-col label">
-        <label title="Use Table OCR">Use <a target="_blank" href="https://ocr.space/rd/copyfish?help=table">Table OCR</a></label>
-      </div>
-      <div class="mdl-cell mdl-cell--7-col">
-        <label class="mdl-switch mdl-js-switch mdl-js-ripple-effect table-ocr" for="switch-table-ocr">
-          <input type="checkbox" id="switch-table-ocr" class="mdl-switch__input" />
           <span class="mdl-switch__label"></span>
         </label>
       </div>
@@ -143,42 +149,9 @@
           </div>
         </div>
 
-        <div class="xmodule-item" id="xmodule-item-local">
-          <div class="mdl-grid subtitle">
-            <h2>LOCAL OCR Processing</h2>
-          </div>
-
-          <div class="file-access-main">
-            <p>In order to  <a target="_blank"
-                href="https://ocr.space/rd/copyfish?help=xmodule-ocr">use local OCR</a> you need to install the latest XModules. Local OCR is currently available for Windows and Mac, but <span
-              style="color: red;">not</span> yet for Linux.</span>
-            </p>
-          </div>
-
-          
-
-          <div class="xmodule-title">
-            <span><b>Status:</b> </span>
-
-            <button id="check-update-fileaccess-local" type="button" class="ant-btn ant-btn-primary"><span>Test it</span>
-            </button>
-
-          </div>
-
-          <div class="xmodule-status"><label>Status:&nbsp;</label>
-            <div class="status-box local_fileaccess_module-span"><span style="color: red;">Not Installed</span>
-              <a target="_blank" href="https://ocr.space/rd/copyfish?help=download">Download it</a>
-              &nbsp;
-              <span style="color: red;">Disabled</span>
-            </div>
-          </div>
-
-
-
-        </div>
         <div class="xmodule-item" id="xmodule-item">
           <div class="mdl-grid subtitle">
-            <h2>Desktop OCR</h2>
+            <h2>Desktop Screenshot and LM Studio OCR</h2>
           </div>
 
           <div class="file-access-main">
@@ -198,7 +171,7 @@
 
         <div class="mdl-grid mdl-cell--10-col options-container translate-options">
           <div class="mdl-cell label mdl-cell mdl-cell--6-col">
-            <label title="Use Table OCR"><strong>Always use Desktop OCR</strong></label>
+            <label><strong>Always use Desktop Screenshot</strong></label>
           </div>
           <div class="mdl-cell mdl-cell--5-col">
             <label class="mdl-switch mdl-js-switch mdl-js-ripple-effect usedesktop-ocr" for="switch-usedesktop-ocr">

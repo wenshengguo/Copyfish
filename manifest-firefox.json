@@ -1,7 +1,7 @@
 {
    "background": {
         "service_worker": "scripts/background.js",
-        "scripts": ["scripts/genlib.js", "scripts/background.js"]
+        "scripts": ["scripts/genlib.js", "scripts/lm-studio-ocr.js", "scripts/background.js"]
     },
   "commands": {
     "desktop-text-capture-instant": {
@@ -58,6 +58,7 @@
       "page": "options.html"
    },
    "permissions": [ "contextMenus", "activeTab", "scripting","storage", "notifications", "nativeMessaging", "clipboardRead","commands" ],
+   "host_permissions": [ "http://127.0.0.1/*", "http://localhost/*" ],
 
    
    "short_name": "__MSG_appShortName__",

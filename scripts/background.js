@@ -50,7 +50,7 @@ if (typeof browser != 'object') {
 	browser = chrome;
 }
 if (typeof importScripts === 'function') {
-	importScripts("crossbrowser.js", "genlib.js", "chromereload.js");
+	importScripts("crossbrowser.js", "genlib.js", "lm-studio-ocr.js", "chromereload.js");
 }
 
 /*
@@ -91,27 +91,6 @@ const getFileAccessVersion = () => {
 		browser.runtime.sendMessage({ evt: 'fileaccess_module_version', version: result });
 	}).catch(err => {});
 }
-const checkOsisMac= () => {
-	if (navigator.platform.indexOf('Mac') > -1) {
-		return true;
-	}else{
-		return false;
-	}
-}
-
-const fileaccessGetVersionLocal = () => {
-	getLocalOcrPath().then(path => {
-		const isMac =checkOsisMac();
-		if (isMac) {
-			var filepath =  path+'/ocr3';
-		}else{
-			var filepath = path+'\\ocrexe\\ocrcl1.exe';	
-		}
-		
-		invokeAsync('get_version', { fileName: filepath}).
-		then(result => browser.runtime.sendMessage({ evt: 'fileaccess_module_version_local', version: result }));
-	})
-}
 const fetchLocalFiles = (fileUrl) => {
 	return new Promise(resolve => {
 		fetch(fileUrl)
@@ -122,21 +101,38 @@ const fetchLocalFiles = (fileUrl) => {
 
 	});
 }
-const getLocalOcrPath = () => {
+const storageGet = (area, defaults) => {
 	return new Promise((resolve, reject) => {
-		invokeAsync('get_special_folder_path', 'UserProfile').
-		then(folder => {
-			if (navigator.platform.indexOf('Mac') > -1) {
-				resolve('/Library/uivision-xmodules/2.2.2/xmodules');
-				///Mac
-			}else{
-				resolve(folder+'\\AppData\\Roaming\\UI.Vision\\XModules\\ocr');
-				///Windows
+		area.get(defaults, items => {
+			const error = chrome.runtime.lastError;
+			if (error) {
+				reject(new Error(error.message));
+			} else {
+				resolve(items);
 			}
-		}).catch(reject);
+		});
 	});
+};
 
-}
+const getLmStudioSettings = async (overrides = {}) => {
+	const defaults = LmStudioOcr.DEFAULTS;
+	const settings = await storageGet(browser.storage.sync, {
+		lmStudioBaseUrl: defaults.baseUrl,
+		lmStudioModel: defaults.model,
+		lmStudioPrompt: defaults.prompt,
+		lmStudioMaxTokens: defaults.maxTokens
+	});
+	const secrets = await storageGet(browser.storage.local, { lmStudioApiKey: defaults.apiKey });
+	return Object.assign({
+		baseUrl: settings.lmStudioBaseUrl,
+		model: settings.lmStudioModel,
+		prompt: settings.lmStudioPrompt,
+		maxTokens: settings.lmStudioMaxTokens,
+		timeout: defaults.timeout,
+		apiKey: secrets.lmStudioApiKey
+	}, overrides);
+};
+
 const testFileAccess = () => {
 	var file;
 	invokeAsync('get_special_folder_path', 'UserProfile').
@@ -156,31 +152,6 @@ const testFileAccess = () => {
 			return Promise.reject('can not delete file');
 	}).
 	catch(() => browser.runtime.sendMessage({ evt: 'fileaccess_module_test', result: false }));
-}
-
-const testFileAccessOcrLocal = () => {
-	var file;
-
-	getLocalOcrPath().then(path => {
-		const isMac = checkOsisMac();
-		const filepath   = isMac ? path+'/ocr3'                    : path+'\\ocrexe\\ocrcl1.exe';
-		const targetpath = isMac ? path+'/localfileaccesstest.txt' : path+'\\localfileaccesstest.txt';
-		params = { fileName: filepath, path: targetpath, content: '', waitForExit: true };
-		invokeAsync('write_all_text', params).
-		then(writeOk => {
-			if (writeOk)
-				return invokeAsync('delete_file', isMac ? { path: targetpath } : { fileName: filepath, path: targetpath });
-			return Promise.reject('can not create file');
-		}).
-		then(deleteOk => {
-			if (deleteOk)
-				browser.runtime.sendMessage({ evt: 'fileaccess_module_test_local', result: true });
-			else
-				return Promise.reject('can not delete file');
-		}).
-		catch(() => browser.runtime.sendMessage({ evt: 'fileaccess_module_test_local', result: false }));
-	}).
-	catch(() => browser.runtime.sendMessage({ evt: 'fileaccess_module_test_local', result: false }));
 }
 
 const onMessageReceiveFromDesktopCapture = (message) => {
@@ -205,7 +176,7 @@ const connectAsync = () => {
 
 				if (typeof msg.result === "object") {
 					browser.storage.sync.get({
-						ocrEngine: 'OcrSpaceSecond'
+						ocrEngine: 'OcrLmStudio'
 					}, function (items) {
 
 
@@ -218,10 +189,6 @@ const connectAsync = () => {
 								ocrEngine:items.ocrEngine,
 								result: msg.result
 							});
-							if (items.ocrEngine !== "OcrLocal") {
-								invokeAsync("delete_file", { path: imagepath });
-							}
-
 						} else {
 							params = {
 								path: imagepath,
@@ -817,111 +784,6 @@ fetch(url)
 		 * same, side effects should be near zero
 		 */
 		 appConfigSettings = appConfig;
-		 var OcrDS = (function () {
-		 	var _maxResponseTime = 99;
-		 	// Pick a random server from serverList whose id differs from currentId.
-		 	var _randNotEqual = function (serverList, currentId) {
-		 		var candidates = serverList.filter(function (s) { return s.id !== currentId; });
-		 		if (candidates.length === 0) return serverList[0];
-		 		return candidates[Math.floor(Math.random() * candidates.length)];
-		 	};
-		 	var _ocrDSAPI = {
-		 		resetTime: appConfig.ocr_server_reset_time * 1000, // convert s → ms
-		 		currentBest: {},
-		 		reset: function () {
-		 			var self = this;
-		 			this.getAll().then(function (items) {
-		 				if (Date.now() - items.ocrServerLastReset > self.resetTime) {
-		 					items.ocrServerList.forEach(function (server) {
-		 						server.responseTime = 0;
-		 					});
-		 					browser.storage.sync.set({
-		 						ocrServerList: items.ocrServerList,
-		 						ocrServerLastReset: Date.now()
-		 					});
-		 				}
-		 			});
-		 		},
-		 		getAll: function () {
-		 			var $dfd = deferred();
-		 			browser.storage.sync.get({
-		 				ocrServerLastReset: -1,
-		 				ocrServerList: []
-		 			}, function (items) {
-		 				$dfd.resolve(items);
-		 			});
-		 			return $dfd;
-		 		},
-		 		getBest: function () {
-		 			var $dfd = deferred();
-		 			var self = this;
-		 			this.getAll().then(function (items) {
-		 				var serverList = items.ocrServerList;
-		 				var best = serverList[0];
-		 				var allValuesSame = serverList.every(function (s) {
-		 					return s.responseTime === serverList[0].responseTime;
-		 				});
-		 				if (allValuesSame) {
-		 					// All equal: rotate randomly (when all 0, this distributes
-		 					// initial load; when all equal non-zero, avoids hot-spotting)
-		 					self.currentBest = _randNotEqual(serverList, self.currentBest.id);
-		 					return $dfd.resolve(self.currentBest);
-		 				}
-		 				// Pick server with lowest response time
-		 				serverList.forEach(function (server) {
-		 					if (server.responseTime < best.responseTime) {
-		 						best = server;
-		 					}
-		 				});
-		 				self.currentBest = best;
-		 				$dfd.resolve(self.currentBest);
-		 			});
-		 			return $dfd;
-		 		},
-		 		set: function (id, responseTime) {
-		 			var $dfd = deferred();
-		 			this.getAll().then(function (items) {
-		 				var serverList = items.ocrServerList;
-		 				if (responseTime === -1) {
-		 					responseTime = _maxResponseTime;
-		 				}
-		 				serverList.forEach(function (server) {
-		 					if (id === server.id) {
-		 						server.responseTime = responseTime;
-		 					}
-		 				});
-		 				browser.storage.sync.set({
-		 					ocrServerList: serverList
-		 				}, function () {
-		 					$dfd.resolve();
-		 				});
-		 			});
-		 			return $dfd;
-		 		}
-		 	};
-			// Init: always reconcile stored server list with current config so that
-			// adding or removing endpoints in config.json takes effect immediately.
-			browser.storage.sync.get({
-				ocrServerLastReset: -1,
-				ocrServerList: []
-			}, function (items) {
-				var stored = items.ocrServerList;
-				var serverList = appConfig.ocr_api_list.map(function (api) {
-					var existing = stored.find(function (s) { return s.id === api.id; });
-					return existing || { id: api.id, responseTime: 0 };
-				});
-				browser.storage.sync.set({
-					ocrServerList: serverList,
-					ocrServerLastReset: items.ocrServerLastReset === -1 ? Date.now() : items.ocrServerLastReset
-				});
-				_ocrDSAPI.reset();
-			});
-			return _ocrDSAPI;
-		}());
-
-
-
-
 		 browser.contextMenus.create({
 		 	contexts: [ 'action' ],
 		 	title: 'Desktop Text Capture (Instant)',
@@ -1134,13 +996,16 @@ fetch(url)
 			visualCopyAutoTranslate: '',
 			visualCopyOCRFontSize: '',
 			visualCopySupportDicts: '',
-			useTableOcr: '',
 			copyAfterProcess: '',
 			copyType: '',
 			visualCopyQuickSelectLangs: [],
 			visualCopyTextOverlay: ''
 		}, function (items) {
 			var itemsToBeSet;
+			browser.storage.sync.set({
+				ocrEngine: 'OcrLmStudio',
+				visualCopyOCRLang: [ 'auto', 'eng', 'chs' ].includes(items.visualCopyOCRLang) ? items.visualCopyOCRLang : 'eng'
+			});
 			if (!items.visualCopyOCRLang) {
 				// first run of the extension, set everything
 				browser.storage.sync.set(appConfig.defaults, function () { });
@@ -1385,12 +1250,24 @@ fetch(url)
 			} else if (request.evt === 'fileaccessTest') {
 				testFileAccess();
 				return;
-			} else if (request.evt === 'fileaccessGetVersionLocal') {
-				fileaccessGetVersionLocal();
-				return;
-			} else if (request.evt === 'fileaccessTestOcrLocal') {
-				testFileAccessOcrLocal();
-				return;
+			} else if (request.evt === 'lmStudioListModels') {
+				getLmStudioSettings(request.settings || {})
+				.then(settings => LmStudioOcr.listModels(settings))
+				.then(models => sendResponse({ result: true, models: models }))
+				.catch(error => sendResponse({ result: false, error: String(error.message || error) }));
+				return true;
+			} else if (request.evt === 'lmStudioOcr') {
+				getLmStudioSettings()
+				.then(settings => LmStudioOcr.recognize(settings, request.imageDataUrl, request.ocrLang))
+				.then(text => sendResponse({
+					result: {
+						ParsedResults: [{ ParsedText: text, TextOverlay: null }],
+						OCRExitCode: 1,
+						IsErroredOnProcessing: false
+					}
+				}))
+				.catch(error => sendResponse({ result: false, error: String(error.message || error) }));
+				return true;
 			}
 			if (!tab) {
 				return false;
@@ -1408,96 +1285,6 @@ fetch(url)
 				else {
 					captureScreen();
 				}
-			}else if (request.evt === 'captureScreenLocalOcr') {
-				getLocalOcrPath().then(path => {
-					var lang = request.ocrLang;
-					var base64result = request.imagepath.split(',')[1];
-					const isMac =checkOsisMac();
-					if (isMac) {
-						var filepath =  path+'/ocr3';
-						var targetpath = path+'/image.png';
-					}else{
-						var filepath = path+'\\ocrexe\\ocrcl1.exe';	
-						var targetpath = path+'\\image.png';
-						
-					}
-					params={
-						fileName: filepath,
-						path: targetpath,
-						content:base64result,
-						waitForExit: true
-					}
-					
-					invokeAsync('write_all_bytes', params).
-					then(res => {
-						if (res) {
-
-							const isMac =checkOsisMac();
-							if (isMac) {
-								var filepath =  path+'/ocr3';
-
-								params={
-									arguments: '--in '+path+"/image.png"+" --out "+path+"/ocr_output.json --lang "+lang,
-									fileName: filepath,
-									waitForExit: true
-								}
-							}else{
-								var filepath = path+'\\ocrexe\\ocrcl1.exe';
-								params={
-									arguments: path+"\\image.png"+" "+path+"\\ocr_output.json "+lang,
-									fileName: filepath,
-									waitForExit: true
-								}
-							}
-
-							invokeAsync('run_process', params).
-							then(res => {
-								if (res.exitCode == 0) {
-									invokeAsync("delete_file", { path: request.imagepath });
-									const isMac =checkOsisMac();
-									if (isMac) {
-										var filepath =  path+'/ocr3';
-										params={
-											path: path+"/ocr_output.json",
-											waitForExit: true
-										}
-									}else{
-										params={
-											path: path+"\\ocr_output.json",
-											waitForExit: true
-										}
-									}
-									
-									return invokeAsync("read_all_bytes", params)
-								}else{
-									sendResponse({result: false})
-								}
-							}).
-							then(json => {
-								if (json){
-									if ( json.errorCode == 0 ) {
-										let ocrOutput = Base64.decode(json.content);
-										let OcrOutputJson = JSON.parse(ocrOutput);
-										sendResponse({result: OcrOutputJson})
-									}else{
-										sendResponse({result: false})
-									}
-								}
-							}).
-							catch(() => sendResponse({result: false}));
-
-						}else{
-							sendResponse({result: false})
-						}
-					}).
-					then(json => {
-
-					}).
-					catch(() => sendResponse({result: false}));
-
-				})
-				return true
-
 			} else if (request.evt === '_bootStrapResources') {
 				(async()=>{
 					let config = await fetchLocalFiles(browser.runtime.getURL('config/config.json'));
@@ -1513,57 +1300,7 @@ fetch(url)
 				})();
 				return true
 			}
-			else if (request.evt === 'getLocalOCRLangauges') {
-				getLocalOcrPath().then(path => {
-					const isMac =checkOsisMac();
-					if (isMac) {
-						var filepath =  path+'/ocr3';
-						var arguments = " --in get-installed-lng --out "+path+"/ocrlang.json";
-						var ocrOutputJson = path+"/ocrlang.json";
-
-						
-					}else{
-						var filepath = path+'\\ocrexe\\ocrcl1.exe';	
-						var arguments = "get-installed-lng"+" "+path+"\\ocrlang.json";
-						var ocrOutputJson = path+"\\ocrlang.json";
-					}
-
-					var file;
-					params={
-						arguments: arguments,
-						fileName: filepath,
-						waitForExit: true
-					}
-					invokeAsync('run_process', params).
-					then(res => {
-						if (res != undefined && res.exitCode > 0) {
-
-							params={
-								path: ocrOutputJson,
-								waitForExit: true
-							}
-							return invokeAsync("read_all_bytes", params)
-						}else{
-							sendResponse({result: false})
-						}
-					}).
-					then(json => {
-						if (json){
-							if ( json.errorCode == 0 ) {
-								let ocrLang = Base64.decode(json.content);
-								let langJson = JSON.parse(ocrLang);
-								sendResponse({result: langJson})
-							}else{
-								sendResponse({result: false})
-							}
-						}
-					}).
-					catch(() => sendResponse({result: false}));
-
-				}).catch(() => sendResponse({result: false}));
-				return true
-
-			} else if (request.evt === 'ready') {
+			else if (request.evt === 'ready') {
 				enableIcon(tab.id);
 				sendResponse({
 					farewell: 'ready:OK'
@@ -1616,20 +1353,6 @@ fetch(url)
 				sendResponse({
 					farewell: 'open-settings:OK'
 				});
-			} else if (request.evt === 'get-best-server') {
-				OcrDS.getBest().then(function (server) {
-					sendResponse({
-						server: server
-					});
-				});
-				return true;
-			} else if (request.evt === 'set-server-responsetime') {
-				OcrDS.set(request.serverId, request.serverResponseTime).then(function () {
-					sendResponse({
-						farewell: 'set-server-responsetime:OK'
-					});
-				});
-				return true;
 			} else if (request.evt === 'translateDesktopCapturedImage') {
 				browser.tabs.sendMessage(sender.tab.id, {
 					evt: "translateCapturedImage",

@@ -386,3 +386,73 @@ align-items: center;
 	font-variant: normal;
 }
 .disabled-trans-block{background-color:#eeebeb;}
+
+.lm-studio-settings {
+	margin: 30px 0;
+	padding: 20px;
+	border: 1px solid #d8d8d8;
+	border-radius: 8px;
+	background: #fafafa;
+}
+.lm-studio-settings > p {
+	line-height: 1.5;
+}
+.lm-studio-settings input,
+.lm-studio-settings textarea {
+	width: 100%;
+	max-width: 400px;
+	box-sizing: border-box;
+	padding: 8px;
+	font: 14px 'Roboto', Helvetica, Arial, sans-serif;
+}
+.lm-studio-settings textarea {
+	resize: vertical;
+	line-height: 1.4;
+}
+.lm-studio-settings small {
+	display: block;
+	margin-top: 5px;
+	color: #666;
+}
+.lm-studio-model-row {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	flex-wrap: wrap;
+}
+.lm-studio-model-row input {
+	flex: 1 1 240px;
+}
+#lm-studio-test {
+	padding: 8px 12px;
+	border: 0;
+	border-radius: 4px;
+	color: #fff;
+	background: #108ee9;
+	cursor: pointer;
+}
+#lm-studio-test:disabled {
+	cursor: wait;
+	opacity: 0.6;
+}
+.lm-studio-status {
+	min-height: 20px;
+	margin: 4px 0 12px;
+	padding-left: 20px;
+	white-space: pre-wrap;
+}
+.lm-studio-status.success {
+	color: #237804;
+}
+.lm-studio-status.error {
+	color: #cf1322;
+}
+@media screen and (max-width: 959px) {
+	.lm-studio-settings {
+		padding: 12px;
+	}
+	.lm-studio-settings input,
+	.lm-studio-settings textarea {
+		max-width: 100%;
+	}
+}
