@@ -58,7 +58,7 @@
       "page": "options.html"
    },
    "permissions": [ "contextMenus", "activeTab", "scripting","storage", "notifications", "nativeMessaging", "clipboardRead","commands" ],
-   "host_permissions": [ "http://127.0.0.1/*", "http://localhost/*" ],
+   "host_permissions": [ "http://127.0.0.1/*", "http://localhost/*", "<all_urls>" ],
 
    
    "short_name": "__MSG_appShortName__",

@@ -1113,34 +1113,64 @@ fetch(url)
 					});
 			}
 		}
-		const toDataUrl = (url, callback) => {
-			(async () => {
-				const response = await fetch(url)
-				const imageBlob = await response.blob()
-				const reader = new FileReader();
-				reader.readAsDataURL(imageBlob);
-				reader.onloadend = () => {
-					const base64data = reader.result;
-					callback(base64data);
-				}
-			})()
+		const toDataUrl = (url) => {
+			return new Promise((resolve, reject) => {
+				fetch(url)
+				.then(response => {
+					if (!response.ok) {
+						throw new Error('Failed to fetch image: HTTP ' + response.status);
+					}
+					return response.blob();
+				})
+				.then(imageBlob => {
+					const reader = new FileReader();
+					reader.onloadend = () => resolve(reader.result);
+					reader.onerror = () => reject(new Error('Failed to read image data'));
+					reader.readAsDataURL(imageBlob);
+				})
+				.catch(err => reject(err));
+			});
 		}
 		browser.contextMenus.create({
 			"title": "Copyfish Get Text From Image",
 			"contexts": [ "image" ],
 			"id":"get-txt-from-img"
-			
+
 		});
-		const getTextFromImage = (srcUrl, tabId) => {
-			if (srcUrl.indexOf('http://') !== -1 || srcUrl.indexOf('https://') !== -1) {
-				toDataUrl('https://cors-anywhere.herokuapp.com/' + srcUrl, function (myBase64) {
-					srcUrl = myBase64
-				});
-			}
+		const sendImageForParse = (tabId, dataUri) => {
 			browser.tabs.sendMessage(tabId, {
 				evt: 'image_for_parse',
-				data: srcUrl
+				data: dataUri
 			});
+		};
+		const getTextFromImage = async (srcUrl, tabId) => {
+			try {
+				let dataUri = srcUrl;
+				// If it's an external URL, fetch and convert to data URL.
+				// Extension pages have host permissions to fetch directly.
+				if (/^https?:\/\//i.test(srcUrl)) {
+					dataUri = await toDataUrl(srcUrl);
+				}
+				// Ensure content script is loaded, then send the image.
+				isTabAvailable(tabId)
+				.then(() => {
+					sendImageForParse(tabId, dataUri);
+				})
+				.catch(() => {
+					// Content script not loaded — inject files first.
+					loadFiles(tabId)
+					.then(() => {
+						sendImageForParse(tabId, dataUri);
+					})
+					.catch(err => {
+						console.error('Copyfish: Failed to load content script', err);
+						showWarningMessge(tabId, 'Copyfish: Cannot access this page. Try refreshing the page.');
+					});
+				});
+			} catch (err) {
+				console.error('Copyfish: Failed to get text from image', err);
+				showWarningMessge(tabId, 'Copyfish: Failed to load image. ' + (err.message || err));
+			}
 		}
 		function activate(tab, callback = false) {
 			browser.tabs.sendMessage(tab.id, {
